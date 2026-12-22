@@ -1,0 +1,97 @@
+name: Build Afterlight APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'source-parts/**'
+      - '.github/workflows/build-afterlight-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: afterlight-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-debug-apk:
+    name: Build Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: appsrc/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Reassemble and verify source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d source-parts
+          cat source-parts/*.b64 | tr -d '\r\n ' | base64 --decode > /tmp/afterlight-core.tar.xz
+          actual="$(git hash-object /tmp/afterlight-core.tar.xz)"
+          expected="0993709616a08981711b5ab35caccf966d57c2ce"
+          echo "Source archive git hash: $actual"
+          test "$actual" = "$expected"
+          mkdir -p appsrc
+          tar -xJf /tmp/afterlight-core.tar.xz -C appsrc
+          test -f appsrc/package.json
+          test -f appsrc/src/main.js
+          test -f appsrc/.github/workflows/build-apk.yml
+
+      - name: Install application dependencies
+        working-directory: appsrc
+        run: npm install --no-audit --no-fund
+
+      - name: Build web app and fetch offline AI assets
+        working-directory: appsrc
+        run: npm run build
+
+      - name: Verify model and ONNX WASM assets are bundled
+        working-directory: appsrc
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/models/u2netp.onnx
+          find dist/ort -maxdepth 1 -name '*.wasm' -print -quit | grep -q .
+          echo "U2-Net model and ONNX Runtime WASM files are present."
+
+      - name: Generate Capacitor Android project
+        working-directory: appsrc
+        run: npx cap add android
+
+      - name: Sync Capacitor Android project
+        working-directory: appsrc
+        run: npx cap sync android
+
+      - name: Assemble debug APK
+        working-directory: appsrc/android
+        run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: afterlight-debug-apk
+          path: appsrc/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
