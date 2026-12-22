@@ -198,7 +198,7 @@ particle = replace_once(
 
 particle = replace_once(
     particle,
-    "    this.gl.uniform2f(this.uniforms.uResolution, this.cssWidth || 1, this.cssHeight || 1);\n  }\n\n  bindArray(name, data, size) {",
+    "    gl.uniform2f(this.uniforms.uResolution, this.cssWidth || 1, this.cssHeight || 1);\n  }\n\n  bindArray(name, data, size) {",
     "    this.gl.uniform2f(this.uniforms.uResolution, this.cssWidth || 1, this.cssHeight || 1);\n    this.uploadLinks(base, drawW, drawH, ambient);\n  }\n\n  bindArray(name, data, size) {",
     "upload local links"
 )
