@@ -291,6 +291,13 @@ particle = replace_once(
 # Give particles more luminous volume while keeping natural image colours legible.
 particle = replace_once(
     particle,
+    "    this.base = { ...old, uvs, colors, sizes, count: nextCount };",
+    "    const linkWidth = 1200;\n    const linkHeight = linkWidth / (old.aspect || 1);\n    const linkIndices = buildLinkIndices(uvs, colors, nextCount, linkWidth, linkHeight);\n    this.base = { ...old, uvs, colors, sizes, count: nextCount, linkIndices };",
+    "rebuild links after adaptive particle reduction"
+)
+
+particle = replace_once(
+    particle,
     "  float sparkle = pow(max(0.0, sin(uTime * 1.15 + aRandom.x * 37.0 + aRandom.y * 19.0)), 18.0);",
     "  float sparkle = pow(max(0.0, sin(uTime * 1.15 + aRandom.x * 37.0 + aRandom.y * 19.0)), 15.0);",
     "sparkle definition"
