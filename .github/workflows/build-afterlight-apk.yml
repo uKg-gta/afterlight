@@ -59,6 +59,14 @@ jobs:
           test -f appsrc/src/main.js
           test -f appsrc/.github/workflows/build-apk.yml
 
+      - name: Inspect extracted app source (temporary)
+        run: |
+          echo '--- SOURCE FILE TREE ---'
+          find appsrc/src -maxdepth 3 -type f -printf '%p %s bytes\\n' | sort
+          echo '--- PACKAGE ---'
+          cat appsrc/package.json
+          echo '--- MAIN ENTRY ---'
+          sed -n '1,260p' appsrc/src/main.js
       - name: Install application dependencies
         working-directory: appsrc
         run: npm install --no-audit --no-fund
