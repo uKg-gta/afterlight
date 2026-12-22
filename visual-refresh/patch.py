@@ -14,7 +14,7 @@ def replace_once(source, old, new, label):
 
 # A separate lightweight WebGL program draws a fine local mesh behind the points.
 link_shaders = r"""
-const LINK_VERTEX_SHADER = \`
+const LINK_VERTEX_SHADER = `
 attribute vec2 aPosition;
 attribute vec4 aColor;
 attribute float aPhase;
@@ -25,15 +25,15 @@ void main() {
   vLinkColor = vec4(aColor.rgb, aColor.a * pulse);
   gl_Position = vec4(aPosition, 0.0, 1.0);
 }
-\`;
+`;
 
-const LINK_FRAGMENT_SHADER = \`
+const LINK_FRAGMENT_SHADER = `
 precision mediump float;
 varying vec4 vLinkColor;
 void main() {
   gl_FragColor = vLinkColor;
 }
-\`;
+`;
 """
 particle = replace_once(particle, "function compileShader(gl, type, source) {", link_shaders + "\nfunction compileShader(gl, type, source) {", "link shader insertion")
 
