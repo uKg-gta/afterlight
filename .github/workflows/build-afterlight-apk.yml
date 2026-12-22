@@ -76,6 +76,10 @@ jobs:
           find dist/ort -maxdepth 1 -name '*.wasm' -print -quit | grep -q .
           echo "U2-Net model and ONNX Runtime WASM files are present."
 
+      - name: Install TypeScript for Capacitor config
+        working-directory: appsrc
+        run: npm install --no-save --no-audit --no-fund typescript
+
       - name: Generate Capacitor Android project
         working-directory: appsrc
         run: npx cap add android
