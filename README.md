@@ -1,37 +1,33 @@
 # Afterlight
 
-Afterlight turns a photo into a living portrait/object made from glowing particles. It is an offline-first Capacitor Android app: subject isolation runs locally with U²-Net small through ONNX Runtime Web; the photo is never uploaded.
+Afterlight turns one selected photo into a living foreground subject made from glowing particles. The Android app is built with Vite, WebGL and Capacitor. Subject isolation uses a locally bundled U²-Net small model through ONNX Runtime Web; photos are processed on-device and are not uploaded.
 
-## Source
+## Build an Android APK
 
-The complete Vite + Capacitor project is in [afterlight-v2-source.zip](./afterlight-v2-source.zip). Extract it to inspect the app source, shaders, segmentation pipeline, and native configuration.
+1. Open the **Actions** tab.
+2. Select **Build Afterlight APK** and open the latest run.
+3. When the run succeeds, download the `afterlight-debug-apk` artifact.
+4. Extract the artifact ZIP and install `app-debug.apk` on your Android phone.
 
-## Build an Android APK from GitHub
+The workflow reconstructs the source archive from the checked-in, segmented source parts and verifies its Git object hash before building. It installs Node.js and Java, sets up Android SDK 36, downloads the U²-Net model with SHA-256 verification, bundles ONNX Runtime WASM assets, generates the Capacitor Android project, and assembles a debug APK.
 
-1. Open **Actions → Build Afterlight APK**.
-2. Select **Run workflow** (or push a new source archive to `main`).
-3. Download the `afterlight-debug-apk` artifact from the completed run.
-4. Install `app-debug.apk` on your Android phone.
+[Open the latest APK build](https://github.com/uKg-gta/afterlight/actions).
 
-The workflow installs Node.js and Java, downloads the pinned U²-Net model, verifies its SHA-256, copies ONNX Runtime WASM assets into the web bundle, generates the Capacitor Android project, and builds a debug APK.
+## Included behaviour
 
-## What the app does
+- Android system Photo Picker for selecting an image.
+- Local salient-subject detection, transparent background and subject-focused crop.
+- GPU particle assembly in about 5.25 seconds, with adaptive particle count.
+- Ongoing shimmer, breathing and touch repulsion.
+- Replay, New photo and Save image controls.
+- Offline rendering and no photo-upload backend.
 
-- Pick one photo with Android's system Photo Picker.
-- Isolate the most salient subject locally; remove the background to transparency and crop with a little breathing room.
-- Assemble the subject from 42k–100k GPU particles over about 5.25 seconds.
-- Keep the result alive with shimmer, breathing, and touch repulsion.
-- Replay, choose another photo, or save the rendered particle image.
-- Pause rendering when Android backgrounds the app.
+## Known limitations and test status
 
-## Important limitations
+U²-Net is a salient-subject detector, not a perfect portrait-matting model. It works best with one clear foreground subject. Hair, transparent petals, cluttered scenes and multiple overlapping subjects may produce imperfect masks; uncertain results fall back to the unsegmented image.
 
-U²-Net is a salient-subject model, not a perfect portrait matting model. It works best when there is one clear foreground subject; hair, transparent petals, cluttered scenes, and multiple overlapping subjects can produce imperfect masks. When confidence checks fail, the app retains the full image instead of applying a destructive crop.
+The current save target is the app-scoped Documents/Afterlight folder, not automatically the public Photos gallery. A successful build does not establish real-device GPU performance or segmentation quality: those still require testing on an Android device with portraits, flowers and difficult backgrounds.
 
-The current Android save target is the app's Documents/Afterlight folder (not automatically added to the public Photos gallery). The source QA report records what has and has not been executed; a real Android-device test is still required for GPU performance and model quality.
+## Privacy and licenses
 
-## Privacy
-
-No account, analytics, photo upload, or backend is included. Subject inference happens locally with model/runtime files packaged in the app after the first build.
-
-See `afterlight-v2-source.zip` for source notices and licenses.
+No account, analytics or photo-upload service is included. The model and ONNX Runtime assets are packaged locally for offline inference. Third-party notices and the U²-Net license are included in the app source bundle.
