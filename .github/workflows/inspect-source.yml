@@ -1,0 +1,33 @@
+name: Inspect Afterlight source
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/inspect-source.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble verified source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat source-parts/*.b64 | tr -d '\r\n ' | base64 --decode > /tmp/afterlight-core.tar.xz
+          test "$(git hash-object /tmp/afterlight-core.tar.xz)" = "0993709616a08981711b5ab35caccf966d57c2ce"
+          mkdir appsrc
+          tar -xJf /tmp/afterlight-core.tar.xz -C appsrc
+      - name: Print renderer files
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '--- TREE ---'
+          find appsrc/src -type f -printf '%p %s bytes\\n' | sort
+          echo '--- SOURCE ---'
+          find appsrc/src -type f \\( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.ts' \\) -print0 | sort -z | while IFS= read -r -d '' f; do
+            echo "===== $f ====="
+            cat "$f"
+          done
+          echo '--- PACKAGE ---'
+          cat appsrc/package.json
