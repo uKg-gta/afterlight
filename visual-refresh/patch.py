@@ -366,7 +366,7 @@ style = style.replace("box-shadow: 0 0 14px rgba(157, 239, 191, .2)", "box-shado
 # Cinematic presentation inspired by the ASCII portrait project.
 # Retain the photo-to-particle artwork; add camera, atmosphere and interaction layers.
 
-old_link_vertex = """const LINK_VERTEX_SHADER = \`
+old_link_vertex = """const LINK_VERTEX_SHADER = `
 attribute vec2 aPosition;
 attribute vec4 aColor;
 attribute float aPhase;
@@ -377,9 +377,9 @@ void main() {
   vLinkColor = vec4(aColor.rgb, aColor.a * pulse);
   gl_Position = vec4(aPosition, 0.0, 1.0);
 }
-\`;"""
+`;"""
 
-new_link_vertex = """const LINK_VERTEX_SHADER = \`
+new_link_vertex = """const LINK_VERTEX_SHADER = `
 attribute vec2 aPosition;
 attribute vec4 aColor;
 attribute float aPhase;
@@ -423,7 +423,7 @@ void main() {
   vLinkColor = vec4(aColor.rgb, aColor.a * pulse * formed);
   gl_Position = vec4(pos, 0.0, 1.0);
 }
-\`;"""
+`;"""
 
 particle = replace_once(particle, old_link_vertex, new_link_vertex, "cinematic moving particle links")
 
