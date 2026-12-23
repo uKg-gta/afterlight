@@ -361,6 +361,226 @@ style = style.replace("color: rgba(224, 242, 230, .75)", "color: rgba(255, 229, 
 style = style.replace("border: 1px solid rgba(190, 239, 211, .25); border-top-color: #b8f1d0;", "border: 1px solid rgba(255, 173, 198, .28); border-top-color: #ffabc4;")
 style = style.replace("box-shadow: 0 0 14px rgba(157, 239, 191, .2)", "box-shadow: 0 0 14px rgba(255, 124, 166, .22)")
 
+
+
+# Cinematic presentation inspired by the ASCII portrait project.
+# Retain the photo-to-particle artwork; add camera, atmosphere and interaction layers.
+
+old_link_vertex = """const LINK_VERTEX_SHADER = \`
+attribute vec2 aPosition;
+attribute vec4 aColor;
+attribute float aPhase;
+uniform float uTime;
+varying vec4 vLinkColor;
+void main() {
+  float pulse = 0.78 + 0.22 * sin(uTime * 0.92 + aPhase);
+  vLinkColor = vec4(aColor.rgb, aColor.a * pulse);
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}
+\`;"""
+
+new_link_vertex = """const LINK_VERTEX_SHADER = \`
+attribute vec2 aPosition;
+attribute vec4 aColor;
+attribute float aPhase;
+attribute vec4 aRandom;
+uniform float uTime;
+uniform float uMode;
+uniform float uProgress;
+uniform float uTouchStrength;
+uniform float uCameraZoom;
+uniform vec2 uPointer;
+uniform vec2 uResolution;
+varying vec4 vLinkColor;
+void main() {
+  vec2 pos = aPosition;
+  if (uMode > 0.5) {
+    pos += vec2(
+      sin(uTime * (0.16 + aRandom.x * 0.12) + aRandom.y * 6.2831),
+      cos(uTime * (0.13 + aRandom.z * 0.13) + aRandom.w * 6.2831)
+    ) * (0.008 + aRandom.x * 0.012);
+  } else {
+    float breath = sin(uTime * 0.82 + aRandom.y * 6.2831) * 0.0017;
+    pos += vec2(breath, cos(uTime * 0.72 + aRandom.z * 6.2831) * 0.0017);
+  }
+  float depthLayer = aRandom.w;
+  vec2 depthDrift = vec2(
+    sin(uTime * 0.19 + aRandom.y * 6.2831),
+    cos(uTime * 0.16 + aRandom.x * 6.2831)
+  );
+  pos += depthDrift * (depthLayer - 0.5) * 0.005;
+  vec2 pixelDelta = (pos - uPointer) * uResolution * 0.5;
+  float distanceToTouch = length(pixelDelta);
+  vec2 pushDirection = normalize(pos - uPointer + vec2(0.00001, 0.00001));
+  float push = exp(-distanceToTouch / 84.0) * uTouchStrength;
+  pos += pushDirection * push * 0.24;
+  float ripple = sin(distanceToTouch * 0.038 - uTime * 5.0)
+    * exp(-distanceToTouch / 230.0) * uTouchStrength;
+  pos += pushDirection * ripple * 0.010;
+  pos *= uCameraZoom;
+  float pulse = 0.78 + 0.22 * sin(uTime * 0.92 + aPhase);
+  float formed = uMode > 0.5 ? 1.0 : smoothstep(0.02, 0.52, uProgress);
+  vLinkColor = vec4(aColor.rgb, aColor.a * pulse * formed);
+  gl_Position = vec4(pos, 0.0, 1.0);
+}
+\`;"""
+
+particle = replace_once(particle, old_link_vertex, new_link_vertex, "cinematic moving particle links")
+
+particle = replace_once(
+    particle,
+    "uniform vec2 uResolution;\n\nvarying vec4 vColor;",
+    "uniform vec2 uResolution;\nuniform float uCameraZoom;\n\nvarying vec4 vColor;",
+    "camera zoom uniform"
+)
+
+particle = replace_once(
+    particle,
+    "  pos += pushDirection * push * 0.24;\n\n  float shimmer",
+    "  pos += pushDirection * push * 0.24;\n  float touchRipple = sin(distanceToTouch * 0.038 - uTime * 5.0)\n    * exp(-distanceToTouch / 230.0) * uTouchStrength;\n  pos += pushDirection * touchRipple * 0.010;\n\n  float shimmer",
+    "touch ripple movement"
+)
+
+particle = replace_once(
+    particle,
+    "  gl_Position = vec4(pos, 0.0, 1.0);\n  gl_PointSize",
+    "  pos *= uCameraZoom;\n  gl_Position = vec4(pos, 0.0, 1.0);\n  gl_PointSize",
+    "cinematic particle camera"
+)
+
+particle = replace_once(
+    particle,
+    "    this.linkBuffers.phases = gl.createBuffer();",
+    "    this.linkBuffers.phases = gl.createBuffer();\n      this.linkBuffers.randoms = gl.createBuffer();",
+    "link random buffer"
+)
+
+particle = replace_once(
+    particle,
+    "      this.linkUniforms.uTime = gl.getUniformLocation(this.linkProgram, 'uTime');",
+    "      for (const name of ['uTime', 'uMode', 'uProgress', 'uTouchStrength', 'uCameraZoom', 'uPointer', 'uResolution']) {\n        this.linkUniforms[name] = gl.getUniformLocation(this.linkProgram, name);\n      }",
+    "link animation uniforms"
+)
+
+particle = replace_once(
+    particle,
+    "for (const name of ['uTime', 'uProgress', 'uMode', 'uDpr', 'uTouchStrength', 'uPointer', 'uResolution'])",
+    "for (const name of ['uTime', 'uProgress', 'uMode', 'uDpr', 'uTouchStrength', 'uPointer', 'uResolution', 'uCameraZoom'])",
+    "point camera uniform location"
+)
+
+particle = replace_once(
+    particle,
+    "      this.linkAttribs.aPhase = gl.getAttribLocation(this.linkProgram, 'aPhase');",
+    "      this.linkAttribs.aPhase = gl.getAttribLocation(this.linkProgram, 'aPhase');\n      this.linkAttribs.aRandom = gl.getAttribLocation(this.linkProgram, 'aRandom');",
+    "link random attribute location"
+)
+
+particle = replace_once(
+    particle,
+    "    this.assemblyDuration = 5.25;\n    this.elapsed = 0;",
+    "    this.assemblyDuration = 5.25;\n    this.cameraElapsed = 2.35;\n    this.cameraZoom = 1.0;\n    this.elapsed = 0;",
+    "initial camera state"
+)
+
+particle = replace_once(
+    particle,
+    "    this.progress = 0;\n    this.assemblyElapsed = 0;\n    this.qualityChecked = false;",
+    "    this.progress = 0;\n    this.assemblyElapsed = 0;\n    this.cameraElapsed = 0;\n    this.cameraZoom = 1.115;\n    this.qualityChecked = false;",
+    "new photo camera state"
+)
+
+particle = replace_once(
+    particle,
+    "    this.progress = 0;\n    this.assemblyElapsed = 0;\n    this.uploadBase(this.base, false);",
+    "    this.progress = 0;\n    this.assemblyElapsed = 0;\n    this.cameraElapsed = 0;\n    this.cameraZoom = 1.115;\n    this.uploadBase(this.base, false);",
+    "replay camera state"
+)
+
+particle = replace_once(
+    particle,
+    "    this.bindArray('aTarget', targets, 2);",
+    "    base.randoms = randoms;\n    this.bindArray('aTarget', targets, 2);",
+    "retain random attributes for links"
+)
+
+particle = replace_once(
+    particle,
+    "    gl.bindBuffer(gl.ARRAY_BUFFER, this.linkBuffers.phases);\n    gl.bufferData(gl.ARRAY_BUFFER, phases, gl.STATIC_DRAW);",
+    "    const randoms = new Float32Array(indices.length * 4);\n    for (let v = 0; v < indices.length; v++) {\n      const i = indices[v];\n      randoms.set(base.randoms.subarray(i * 4, i * 4 + 4), v * 4);\n    }\n    gl.bindBuffer(gl.ARRAY_BUFFER, this.linkBuffers.phases);\n    gl.bufferData(gl.ARRAY_BUFFER, phases, gl.STATIC_DRAW);\n    gl.bindBuffer(gl.ARRAY_BUFFER, this.linkBuffers.randoms);\n    gl.bufferData(gl.ARRAY_BUFFER, randoms, gl.STATIC_DRAW);",
+    "link random attribute data"
+)
+
+particle = replace_once(
+    particle,
+    "    gl.bindBuffer(gl.ARRAY_BUFFER, this.linkBuffers.phases);\n    gl.enableVertexAttribArray(this.linkAttribs.aPhase);\n    gl.vertexAttribPointer(this.linkAttribs.aPhase, 1, gl.FLOAT, false, 0, 0);",
+    "    gl.bindBuffer(gl.ARRAY_BUFFER, this.linkBuffers.phases);\n    gl.enableVertexAttribArray(this.linkAttribs.aPhase);\n    gl.vertexAttribPointer(this.linkAttribs.aPhase, 1, gl.FLOAT, false, 0, 0);\n    gl.bindBuffer(gl.ARRAY_BUFFER, this.linkBuffers.randoms);\n    gl.enableVertexAttribArray(this.linkAttribs.aRandom);\n    gl.vertexAttribPointer(this.linkAttribs.aRandom, 4, gl.FLOAT, false, 0, 0);",
+    "link random attribute binding"
+)
+
+particle = replace_once(
+    particle,
+    "    if (this.mode === 'photo' && this.progress < 1) {\n      this.assemblyElapsed += dt;\n      this.progress = Math.min(1, this.assemblyElapsed / this.assemblyDuration);\n    }",
+    "    if (this.mode === 'photo') {\n      if (this.progress < 1) {\n        this.assemblyElapsed += dt;\n        this.progress = Math.min(1, this.assemblyElapsed / this.assemblyDuration);\n      }\n      this.cameraElapsed += dt;\n      const cameraT = Math.min(1, this.cameraElapsed / 2.35);\n      const cameraEase = cameraT * cameraT * (3 - 2 * cameraT);\n      this.cameraZoom = 1.0 + 0.115 * (1 - cameraEase);\n    } else {\n      this.cameraZoom = 1.0;\n    }",
+    "cinematic camera pull back"
+)
+
+particle = replace_once(
+    particle,
+    "      gl.uniform1f(this.linkUniforms.uTime, this.elapsed);\n      this.bindLinkAttributes();",
+    "      gl.uniform1f(this.linkUniforms.uTime, this.elapsed);\n      gl.uniform1f(this.linkUniforms.uMode, this.mode === 'ambient' ? 1 : 0);\n      gl.uniform1f(this.linkUniforms.uProgress, this.mode === 'ambient' ? 1 : this.progress);\n      gl.uniform1f(this.linkUniforms.uTouchStrength, this.touchStrength);\n      gl.uniform1f(this.linkUniforms.uCameraZoom, this.cameraZoom);\n      gl.uniform2f(this.linkUniforms.uPointer, this.pointer[0], this.pointer[1]);\n      gl.uniform2f(this.linkUniforms.uResolution, this.cssWidth || 1, this.cssHeight || 1);\n      this.bindLinkAttributes();",
+    "moving link uniforms"
+)
+
+particle = replace_once(
+    particle,
+    "    gl.uniform2f(this.uniforms.uResolution, this.cssWidth || 1, this.cssHeight || 1);\n    gl.drawArrays(gl.POINTS, 0, this.particleCount);",
+    "    gl.uniform2f(this.uniforms.uResolution, this.cssWidth || 1, this.cssHeight || 1);\n    gl.uniform1f(this.uniforms.uCameraZoom, this.cameraZoom);\n    gl.drawArrays(gl.POINTS, 0, this.particleCount);",
+    "point camera uniform update"
+)
+
+particle = replace_once(
+    particle,
+    "    this.pointer = [x * 2 - 1, 1 - y * 2];",
+    "    this.pointer = [x * 2 - 1, 1 - y * 2];\n    const shell = this.canvas.closest('.app-shell');\n    if (shell) {\n      shell.style.setProperty('--light-x', String(x * 100) + '%');\n      shell.style.setProperty('--light-y', String(y * 100) + '%');\n    }",
+    "cursor-following spotlight"
+)
+
+# Cinematic atmosphere: soft moving light, fine dust and a restrained beam.
+old_shell = ".app-shell { position: relative; isolation: isolate; min-height: 100dvh; background: radial-gradient(ellipse at 52% 48%, rgba(72, 20, 40, .24) 0%, rgba(25, 30, 19, .13) 34%, #030305 78%); overflow: hidden; }"
+new_shell = old_shell + """
+.app-shell { --light-x: 50%; --light-y: 48%; }
+.app-shell::before {
+  content: ''; position: absolute; z-index: 1; inset: -12%; pointer-events: none;
+  opacity: .42; mix-blend-mode: screen;
+  background-image:
+    radial-gradient(ellipse 24% 22% at var(--light-x) var(--light-y), rgba(255, 151, 186, .13), transparent 76%),
+    radial-gradient(1px 1px at 12% 18%, rgba(255, 222, 232, .65) 98%, transparent),
+    radial-gradient(1.2px 1.2px at 72% 28%, rgba(255, 188, 211, .55) 98%, transparent),
+    radial-gradient(1px 1px at 38% 74%, rgba(221, 255, 208, .42) 98%, transparent),
+    radial-gradient(1.4px 1.4px at 88% 82%, rgba(255, 223, 231, .48) 98%, transparent);
+  background-size: auto, 190px 220px, 260px 280px, 230px 250px, 310px 290px;
+  animation: afterlight-dust-drift 34s linear infinite;
+}
+.app-shell::after {
+  content: ''; position: absolute; z-index: 1; pointer-events: none; inset: -35% -45%;
+  opacity: .42; mix-blend-mode: screen;
+  background: linear-gradient(112deg, transparent 43%, rgba(255, 176, 199, .012) 47%, rgba(255, 205, 218, .052) 50%, rgba(192, 230, 174, .018) 52%, transparent 58%);
+  transform: translate3d(-2%, 0, 0) rotate(-4deg);
+  animation: afterlight-beam-drift 18s ease-in-out infinite alternate;
+}
+@keyframes afterlight-dust-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-2.2%, 1.4%, 0); }
+}
+@keyframes afterlight-beam-drift {
+  from { transform: translate3d(-2%, 0, 0) rotate(-4deg); opacity: .26; }
+  to { transform: translate3d(2.5%, 1.2%, 0) rotate(-1.5deg); opacity: .48; }
+}
+"""
+style = replace_once(style, old_shell, new_shell, "cinematic atmosphere overlays")
+
 particle_path.write_text(particle)
 style_path.write_text(style)
-print("Applied Lily-inspired particle mesh, luminous rose/leaf palette, layered drift and brighter glow.")
+print("Added cinematic pull-back, moving particle mesh, touch ripples, pointer spotlight, drifting dust and light beam.")
+
